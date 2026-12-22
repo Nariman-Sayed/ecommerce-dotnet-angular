@@ -7,6 +7,7 @@ using Ecom.infrastructure;
 using Ecom.infrastructure.Data;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 
@@ -116,6 +117,13 @@ if (app.Environment.IsDevelopment())
 
 app.UseStatusCodePagesWithReExecute("/errors/{0}");
 app.UseHttpsRedirection();
+
+// Serve uploads from the same root ImageStorage writes to, preserving /Images/... URLs.
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = app.Services.GetRequiredService<IFileProvider>()
+});
+
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();

@@ -74,6 +74,57 @@ public class ProductsEndpointTests : IClassFixture<WebApplicationFactory<Program
         AssertGeneratedImagePath(photo.ImageName, "Pixel", ".png");
     }
 
+    [Fact]
+    public async Task Add_TwoSameNameProductsWithSameFileName_DoNotOverwriteEachOther()
+    {
+        var category = await CreateCategoryAsync("Phones");
+
+        var first = await AddProductAsync("Pixel", "Phone", 900, 800, category.Id, ("front.png", TestImages.Png));
+        var second = await AddProductAsync("Pixel", "Phone", 950, 850, category.Id, ("front.png", TestImages.Jpeg));
+
+        var firstPath = Assert.Single(first.Photos).ImageName;
+        var secondPath = Assert.Single(second.Photos).ImageName;
+        Assert.NotEqual(firstPath, secondPath);
+        Assert.DoesNotContain("front.png", firstPath);
+        Assert.DoesNotContain("front.png", secondPath);
+        AssertGeneratedImagePath(firstPath, "Pixel", ".png");
+        AssertGeneratedImagePath(secondPath, "Pixel", ".jpg");
+
+        var firstGet = await _client.GetAsync(firstPath);
+        Assert.Equal(HttpStatusCode.OK, firstGet.StatusCode);
+        Assert.Equal("image/png", firstGet.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(TestImages.Png, await firstGet.Content.ReadAsByteArrayAsync());
+
+        var secondGet = await _client.GetAsync(secondPath);
+        Assert.Equal(HttpStatusCode.OK, secondGet.StatusCode);
+        Assert.Equal("image/jpeg", secondGet.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(TestImages.Jpeg, await secondGet.Content.ReadAsByteArrayAsync());
+    }
+
+    [Theory]
+    [InlineData("front.png", "image/png")]
+    [InlineData("front.jpg", "image/jpeg")]
+    [InlineData("front.webp", "image/webp")]
+    public async Task Get_UploadedImage_ReturnsOkWithContentType(string fileName, string expectedContentType)
+    {
+        var category = await CreateCategoryAsync("Phones");
+        var content = fileName switch
+        {
+            "front.png" => TestImages.Png,
+            "front.jpg" => TestImages.Jpeg,
+            _ => TestImages.Webp
+        };
+
+        var created = await AddProductAsync("Pixel", "Phone", 900, 800, category.Id, (fileName, content));
+        var imageName = Assert.Single(created.Photos).ImageName;
+
+        var response = await _client.GetAsync(imageName);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(expectedContentType, response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(content, await response.Content.ReadAsByteArrayAsync());
+    }
+
     [Theory]
     [InlineData("evil.html", "text/html")]
     [InlineData("evil.jpg", "image/jpeg")]
