@@ -14,26 +14,35 @@ public class ImageStorage : IImageStorage
 
     public async Task<IReadOnlyList<string>> SaveAsync(IEnumerable<ImageUpload> files, string folderName)
     {
-        var savedImagePaths = new List<string>();
+        // Validate every upload before writing anything so an invalid file never
+        // leaves partially saved images behind.
+        var prepared = new List<(string ImagePath, byte[] Content)>();
 
         foreach (var file in files)
         {
-            var extension = ImageValidation.GetAllowedExtension(file.FileName)
+            using var buffer = new MemoryStream();
+            await file.Content.CopyToAsync(buffer);
+            var content = buffer.ToArray();
+
+            var extension = ImageValidation.DetectExtension(content)
                 ?? throw new InvalidImageException("Only JPEG, PNG, and WebP images are allowed.");
 
-            // The client-supplied file name is never used in the stored path.
+            // Neither the client file name nor its extension is used in the stored path.
             var imagePath = $"/Images/{folderName}/{Guid.NewGuid():N}{extension}";
+            prepared.Add((imagePath, content));
+        }
+
+        foreach (var (imagePath, content) in prepared)
+        {
             var physicalPath = _fileProvider.GetFileInfo(imagePath).PhysicalPath!;
 
             Directory.CreateDirectory(Path.GetDirectoryName(physicalPath)!);
 
             using var stream = new FileStream(physicalPath, FileMode.CreateNew);
-            await file.Content.CopyToAsync(stream);
-
-            savedImagePaths.Add(imagePath);
+            await stream.WriteAsync(content);
         }
 
-        return savedImagePaths;
+        return prepared.Select(item => item.ImagePath).ToList();
     }
 
     public void Delete(string imagePath)

@@ -5,19 +5,27 @@ namespace Ecom.Application;
 /// </summary>
 public static class ImageValidation
 {
-    private static readonly string[] AllowedExtensions = [".jpg", ".jpeg", ".png", ".webp"];
+    private static ReadOnlySpan<byte> JpegSignature => [0xFF, 0xD8, 0xFF];
+    private static ReadOnlySpan<byte> PngSignature => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
     /// <summary>
-    /// Maps a client-supplied extension to the canonical extension stored on disk,
-    /// or returns null when the extension is not allowed.
+    /// Detects the canonical stored extension from the file's magic bytes.
+    /// Returns null when the content is not a supported JPEG, PNG, or WebP image.
     /// </summary>
-    public static string? GetAllowedExtension(string fileName)
+    public static string? DetectExtension(ReadOnlySpan<byte> content)
     {
-        var extension = Path.GetExtension(fileName).ToLowerInvariant();
-        if (!AllowedExtensions.Contains(extension, StringComparer.Ordinal))
-            return null;
+        if (content.StartsWith(JpegSignature))
+            return ".jpg";
 
-        return extension == ".jpeg" ? ".jpg" : extension;
+        if (content.StartsWith(PngSignature))
+            return ".png";
+
+        if (content.Length >= 12 &&
+            content[..4].SequenceEqual("RIFF"u8) &&
+            content[8..12].SequenceEqual("WEBP"u8))
+            return ".webp";
+
+        return null;
     }
 }
 

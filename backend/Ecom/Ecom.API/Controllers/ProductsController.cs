@@ -1,5 +1,6 @@
 using Ecom.API.DTO;
 using Ecom.API.Helper;
+
 using Ecom.Application;
 using Ecom.Core.DTO;
 using Microsoft.AspNetCore.Authorization;
@@ -63,12 +64,20 @@ public class ProductsController : ControllerBase
     [HttpPost]
     [Authorize(Policy = AuthPolicies.Admin)]
     [ProducesResponseType(typeof(ProductDTO), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ResponseAPI), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ResponseAPI), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ResponseAPI), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Add([FromForm] AddProductRequest request)
     {
-        var product = await _productService.AddAsync(ToCoreAddDto(request), ToImageUploads(request.Photo));
-        return CreatedAtAction(nameof(GetById), new { id = product.Id }, product);
+        try
+        {
+            var product = await _productService.AddAsync(ToCoreAddDto(request), ToImageUploads(request.Photo));
+            return CreatedAtAction(nameof(GetById), new { id = product.Id }, product);
+        }
+        catch (InvalidImageException ex)
+        {
+            return BadRequest(new ResponseAPI(400, ex.Message));
+        }
     }
 
     /// <summary>
@@ -80,16 +89,24 @@ public class ProductsController : ControllerBase
     [HttpPut("{id}")]
     [Authorize(Policy = AuthPolicies.Admin)]
     [ProducesResponseType(typeof(ProductDTO), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ResponseAPI), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ResponseAPI), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ResponseAPI), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ResponseAPI), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Update(int id, [FromForm] UpdateProductRequest request)
     {
-        var updated = await _productService.UpdateAsync(id, ToCoreUpdateDto(request), ToImageUploads(request.Photo));
-        if (updated is null)
-            return NotFound(new ResponseAPI(404, $"Product id={id} not found"));
+        try
+        {
+            var updated = await _productService.UpdateAsync(id, ToCoreUpdateDto(request), ToImageUploads(request.Photo));
+            if (updated is null)
+                return NotFound(new ResponseAPI(404, $"Product id={id} not found"));
 
-        return Ok(updated);
+            return Ok(updated);
+        }
+        catch (InvalidImageException ex)
+        {
+            return BadRequest(new ResponseAPI(400, ex.Message));
+        }
     }
 
     /// <summary>

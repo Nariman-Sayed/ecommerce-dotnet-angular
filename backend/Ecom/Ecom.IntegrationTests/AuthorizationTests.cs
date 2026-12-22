@@ -132,7 +132,7 @@ public class AuthorizationTests : IDisposable
     public async Task CreateProduct_WithoutToken_Returns401()
     {
         using var client = CreateClient(null);
-        using var form = CreateProductForm("P", "D", 1, 1, 1, ("a.png", new byte[] { 1 }));
+        using var form = CreateProductForm("P", "D", 1, 1, 1, ("a.png", TestImages.Png));
         var response = await client.PostAsync("/api/products", form);
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -141,7 +141,7 @@ public class AuthorizationTests : IDisposable
     public async Task CreateProduct_WrongRole_Returns403()
     {
         using var client = CreateClient("customer");
-        using var form = CreateProductForm("P", "D", 1, 1, 1, ("a.png", new byte[] { 1 }));
+        using var form = CreateProductForm("P", "D", 1, 1, 1, ("a.png", TestImages.Png));
         var response = await client.PostAsync("/api/products", form);
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
@@ -155,7 +155,7 @@ public class AuthorizationTests : IDisposable
         var categoryId = categories!.Single(c => c.Name == "AuthCat2").Id;
 
         using var client = CreateClient(AuthPolicies.AdminRole);
-        using var form = CreateProductForm("Prod", "Desc", 10, 9, categoryId, ("a.png", new byte[] { 1 }));
+        using var form = CreateProductForm("Prod", "Desc", 10, 9, categoryId, ("a.png", TestImages.Png));
         var response = await client.PostAsync("/api/products", form);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
     }
@@ -164,7 +164,7 @@ public class AuthorizationTests : IDisposable
     public async Task UpdateProduct_WithoutToken_Returns401()
     {
         using var client = CreateClient(null);
-        using var form = CreateProductForm("P", "D", 1, 1, 1, ("a.png", new byte[] { 1 }));
+        using var form = CreateProductForm("P", "D", 1, 1, 1, ("a.png", TestImages.Png));
         var response = await client.PutAsync("/api/products/1", form);
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -173,7 +173,7 @@ public class AuthorizationTests : IDisposable
     public async Task UpdateProduct_WrongRole_Returns403()
     {
         using var client = CreateClient("customer");
-        using var form = CreateProductForm("P", "D", 1, 1, 1, ("a.png", new byte[] { 1 }));
+        using var form = CreateProductForm("P", "D", 1, 1, 1, ("a.png", TestImages.Png));
         var response = await client.PutAsync("/api/products/1", form);
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
@@ -203,7 +203,7 @@ public class AuthorizationTests : IDisposable
         var categoryId = categories!.Single(c => c.Name == "AuthCat3").Id;
 
         using var client = CreateClient(AuthPolicies.AdminRole);
-        using var form = CreateProductForm("ProdDel", "Desc", 10, 9, categoryId, ("a.png", new byte[] { 1 }));
+        using var form = CreateProductForm("ProdDel", "Desc", 10, 9, categoryId, ("a.png", TestImages.Png));
         var createResponse = await client.PostAsync("/api/products", form);
         Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
         var id = ReadCreatedId(createResponse);
@@ -245,11 +245,11 @@ public class AuthorizationTests : IDisposable
         var categoryId = categories!.Single(c => c.Name == "AuthCat4").Id;
 
         using var client = CreateClient(AuthPolicies.AdminRole);
-        using var form = CreateProductForm("ProdUpd", "Desc", 10, 9, categoryId, ("a.png", new byte[] { 1 }));
+        using var form = CreateProductForm("ProdUpd", "Desc", 10, 9, categoryId, ("a.png", TestImages.Png));
         var createResponse = await client.PostAsync("/api/products", form);
         var id = ReadCreatedId(createResponse);
 
-        using var updateForm = CreateProductForm("ProdUpd2", "Desc2", 11, 10, categoryId, ("b.png", new byte[] { 2 }));
+        using var updateForm = CreateProductForm("ProdUpd2", "Desc2", 11, 10, categoryId, ("b.png", TestImages.Png));
         var response = await client.PutAsync($"/api/products/{id}", updateForm);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }

@@ -56,7 +56,7 @@ public class ProductsEndpointTests : IClassFixture<WebApplicationFactory<Program
     {
         var category = await CreateCategoryAsync("Phones");
 
-        var created = await AddProductAsync("Pixel", "Phone", 900, 800, category.Id, ("front.png", new byte[] { 1, 2, 3 }));
+        var created = await AddProductAsync("Pixel", "Phone", 900, 800, category.Id, ("front.png", TestImages.Png));
 
         var product = await GetProductAsync(created.Id);
 
@@ -73,11 +73,49 @@ public class ProductsEndpointTests : IClassFixture<WebApplicationFactory<Program
         AssertGeneratedImagePath(photo.ImageName, "Pixel", ".png");
     }
 
+    [Theory]
+    [InlineData("evil.html", "text/html")]
+    [InlineData("evil.jpg", "image/jpeg")]
+    public async Task Add_WithNonImageContent_Returns400WithoutSavingProduct(string fileName, string contentType)
+    {
+        var category = await CreateCategoryAsync("Phones");
+
+        using var form = CreateProductForm(
+            "Bad Pixel", "Phone", 900, 800, category.Id,
+            contentType: contentType,
+            files: [(fileName, TestImages.Html)]);
+        var response = await _client.PostAsync("/api/products", form);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<ErrorResponse>();
+        Assert.NotNull(body);
+        Assert.Equal(400, body!.StatusCode);
+        Assert.Contains("JPEG", body.Message);
+        Assert.Empty((await _client.GetFromJsonAsync<List<ProductResponse>>("/api/products"))!);
+        Assert.Empty(Directory.GetFiles(_imagesRoot, "*", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public async Task Add_WithJpegAndWebp_UsesContentDetectedExtensions()
+    {
+        var category = await CreateCategoryAsync("Cameras");
+
+        var created = await AddProductAsync(
+            "Lens", "Optics", 300, 250, category.Id,
+            ("camera.txt", TestImages.Jpeg),
+            ("misleading.png", TestImages.Webp));
+
+        var product = await GetProductAsync(created.Id);
+        var paths = product.Photos.Select(p => p.ImageName).ToList();
+        Assert.Equal(new[] { ".jpg", ".webp" }, paths.Select(Path.GetExtension).OrderBy(e => e).ToArray());
+        Assert.All(paths, p => AssertGeneratedImagePath(p, "Lens", Path.GetExtension(p)));
+    }
+
     [Fact]
     public async Task GetAll_ReturnsStoredProducts()
     {
         var category = await CreateCategoryAsync("Books");
-        await AddProductAsync("Novel", "Fiction", 30, 20, category.Id, ("cover.png", new byte[] { 1 }));
+        await AddProductAsync("Novel", "Fiction", 30, 20, category.Id, ("cover.png", TestImages.Png));
 
         var products = await _client.GetFromJsonAsync<List<ProductResponse>>("/api/products");
 
@@ -91,7 +129,7 @@ public class ProductsEndpointTests : IClassFixture<WebApplicationFactory<Program
     public async Task GetById_ExistingProduct_ReturnsProduct()
     {
         var category = await CreateCategoryAsync("Games");
-        var created = await AddProductAsync("Console", "Gaming", 500, 450, category.Id, ("box.png", new byte[] { 1 }));
+        var created = await AddProductAsync("Console", "Gaming", 500, 450, category.Id, ("box.png", TestImages.Png));
 
         var product = await GetProductAsync(created.Id);
 
@@ -105,10 +143,10 @@ public class ProductsEndpointTests : IClassFixture<WebApplicationFactory<Program
     public async Task Update_ChangesValuesAndReplacesImages()
     {
         var category = await CreateCategoryAsync("Toys");
-        var created = await AddProductAsync("Lego", "Blocks", 100, 90, category.Id, ("old.png", new byte[] { 1 }));
+        var created = await AddProductAsync("Lego", "Blocks", 100, 90, category.Id, ("old.png", TestImages.Png));
         var oldImage = AssertGeneratedImagePath(Assert.Single(created.Photos).ImageName, "Lego", ".png");
 
-        using var form = CreateProductForm("Lego Deluxe", "Big blocks", 120, 110, category.Id, ("new.png", new byte[] { 2 }));
+        using var form = CreateProductForm("Lego Deluxe", "Big blocks", 120, 110, category.Id, files: [("new.png", TestImages.Png)]);
         var response = await _client.PutAsync($"/api/products/{created.Id}", form);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -136,7 +174,7 @@ public class ProductsEndpointTests : IClassFixture<WebApplicationFactory<Program
     public async Task Delete_RemovesProductAndImages()
     {
         var category = await CreateCategoryAsync("Music");
-        var created = await AddProductAsync("Vinyl", "Record", 40, 35, category.Id, ("disc.png", new byte[] { 1 }));
+        var created = await AddProductAsync("Vinyl", "Record", 40, 35, category.Id, ("disc.png", TestImages.Png));
         var image = AssertGeneratedImagePath(Assert.Single(created.Photos).ImageName, "Vinyl", ".png");
 
         var response = await _client.DeleteAsync($"/api/products/{created.Id}");
@@ -162,7 +200,7 @@ public class ProductsEndpointTests : IClassFixture<WebApplicationFactory<Program
     [Fact]
     public async Task Update_NonExistingProduct_ReturnsNotFound()
     {
-        using var form = CreateProductForm("Ghost", "None", 1, 1, 1, ("ghost.png", new byte[] { 1 }));
+        using var form = CreateProductForm("Ghost", "None", 1, 1, 1, files: [("ghost.png", TestImages.Png)]);
 
         var response = await _client.PutAsync("/api/products/999999", form);
 
@@ -209,7 +247,7 @@ public class ProductsEndpointTests : IClassFixture<WebApplicationFactory<Program
         int categoryId,
         params (string FileName, byte[] Content)[] files)
     {
-        using var form = CreateProductForm(name, description, oldPrice, newPrice, categoryId, files);
+        using var form = CreateProductForm(name, description, oldPrice, newPrice, categoryId, files: files);
 
         var response = await _client.PostAsync("/api/products", form);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
@@ -251,6 +289,7 @@ public class ProductsEndpointTests : IClassFixture<WebApplicationFactory<Program
         decimal oldPrice,
         decimal newPrice,
         int categoryId,
+        string contentType = "image/png",
         params (string FileName, byte[] Content)[] files)
     {
         var form = new MultipartFormDataContent
@@ -265,7 +304,7 @@ public class ProductsEndpointTests : IClassFixture<WebApplicationFactory<Program
         foreach (var file in files)
         {
             var content = new ByteArrayContent(file.Content);
-            content.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+            content.Headers.ContentType = new MediaTypeHeaderValue(contentType);
             form.Add(content, "Photo", file.FileName);
         }
 
@@ -290,4 +329,6 @@ public class ProductsEndpointTests : IClassFixture<WebApplicationFactory<Program
         List<PhotoResponse> Photos);
 
     private sealed record PhotoResponse(string ImageName, int ProductId);
+
+    private sealed record ErrorResponse(int StatusCode, string? Message);
 }
