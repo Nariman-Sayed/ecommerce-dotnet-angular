@@ -70,8 +70,7 @@ public class ProductsEndpointTests : IClassFixture<WebApplicationFactory<Program
         Assert.Equal("Phones", product.CategoryName);
 
         var photo = Assert.Single(product.Photos);
-        Assert.Equal("/Images/Pixel/front.png", photo.ImageName);
-        Assert.True(File.Exists(Path.Combine(_imagesRoot, "Images", "Pixel", "front.png")));
+        AssertGeneratedImagePath(photo.ImageName, "Pixel", ".png");
     }
 
     [Fact]
@@ -107,8 +106,7 @@ public class ProductsEndpointTests : IClassFixture<WebApplicationFactory<Program
     {
         var category = await CreateCategoryAsync("Toys");
         var created = await AddProductAsync("Lego", "Blocks", 100, 90, category.Id, ("old.png", new byte[] { 1 }));
-        var oldImage = Path.Combine(_imagesRoot, "Images", "Lego", "old.png");
-        Assert.True(File.Exists(oldImage));
+        var oldImage = AssertGeneratedImagePath(Assert.Single(created.Photos).ImageName, "Lego", ".png");
 
         using var form = CreateProductForm("Lego Deluxe", "Big blocks", 120, 110, category.Id, ("new.png", new byte[] { 2 }));
         var response = await _client.PutAsync($"/api/products/{created.Id}", form);
@@ -130,9 +128,8 @@ public class ProductsEndpointTests : IClassFixture<WebApplicationFactory<Program
         Assert.Equal(110, updated.NewPrice);
 
         var photo = Assert.Single(updated.Photos);
-        Assert.Equal("/Images/Lego Deluxe/new.png", photo.ImageName);
+        AssertGeneratedImagePath(photo.ImageName, "Lego Deluxe", ".png");
         Assert.False(File.Exists(oldImage));
-        Assert.True(File.Exists(Path.Combine(_imagesRoot, "Images", "Lego Deluxe", "new.png")));
     }
 
     [Fact]
@@ -140,8 +137,7 @@ public class ProductsEndpointTests : IClassFixture<WebApplicationFactory<Program
     {
         var category = await CreateCategoryAsync("Music");
         var created = await AddProductAsync("Vinyl", "Record", 40, 35, category.Id, ("disc.png", new byte[] { 1 }));
-        var image = Path.Combine(_imagesRoot, "Images", "Vinyl", "disc.png");
-        Assert.True(File.Exists(image));
+        var image = AssertGeneratedImagePath(Assert.Single(created.Photos).ImageName, "Vinyl", ".png");
 
         var response = await _client.DeleteAsync($"/api/products/{created.Id}");
 
@@ -231,6 +227,22 @@ public class ProductsEndpointTests : IClassFixture<WebApplicationFactory<Program
         Assert.Equal(created.Id, int.Parse(location!.ToString().Split('/', StringSplitOptions.RemoveEmptyEntries)[^1], CultureInfo.InvariantCulture));
 
         return created;
+    }
+
+    private string AssertGeneratedImagePath(string imageName, string folderName, string extension)
+    {
+        Assert.StartsWith($"/Images/{folderName}/", imageName);
+        Assert.EndsWith(extension, imageName);
+        var fileName = Path.GetFileName(imageName);
+        Assert.True(
+            Guid.TryParseExact(Path.GetFileNameWithoutExtension(fileName), "N", out _),
+            $"Expected a server-generated file name, got '{fileName}'.");
+
+        var physicalPath = Path.Combine(
+            _imagesRoot,
+            imageName.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
+        Assert.True(File.Exists(physicalPath));
+        return physicalPath;
     }
 
     private static MultipartFormDataContent CreateProductForm(

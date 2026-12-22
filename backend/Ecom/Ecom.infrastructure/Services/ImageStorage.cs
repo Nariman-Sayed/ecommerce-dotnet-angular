@@ -18,12 +18,16 @@ public class ImageStorage : IImageStorage
 
         foreach (var file in files)
         {
-            var imagePath = $"/Images/{folderName}/{file.FileName}";
+            var extension = ImageValidation.GetAllowedExtension(file.FileName)
+                ?? throw new InvalidImageException("Only JPEG, PNG, and WebP images are allowed.");
+
+            // The client-supplied file name is never used in the stored path.
+            var imagePath = $"/Images/{folderName}/{Guid.NewGuid():N}{extension}";
             var physicalPath = _fileProvider.GetFileInfo(imagePath).PhysicalPath!;
 
             Directory.CreateDirectory(Path.GetDirectoryName(physicalPath)!);
 
-            using var stream = new FileStream(physicalPath, FileMode.Create);
+            using var stream = new FileStream(physicalPath, FileMode.CreateNew);
             await file.Content.CopyToAsync(stream);
 
             savedImagePaths.Add(imagePath);
