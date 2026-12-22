@@ -1,51 +1,43 @@
-# Ecom API
+﻿# Ecom API
 
-A production oriented e-commerce backend built with ASP.NET Core 8. I am
-building this project by following a guided learning course as a
-starting structure, and extending it toward production standards
-through a phased, reviewed development process.
+Backend API for a small e-commerce catalogue. It is built with ASP.NET Core 8 and uses SQL Server for data storage.
 
-## About This Project
+## What works today
 
-I am building this project by following a guided learning course,
-ASP.NET Core 8 with Angular, and extending it toward a production level
-system. See docs/requirements.md for the full scope and known gaps I am
-tracking.
+- Product catalogue endpoints (list, get by id, create, update, delete).
+- Category endpoints (list, get by id, create, update, delete).
+- JWT bearer authentication with a local Keycloak realm.
+- Admin-only writes for products and categories (dmin realm role).
+- Swagger UI in Development.
+- Integration and unit tests.
 
-## Development Process
+## What is not built yet
 
-I write and test all code locally before pushing. I am following a
-phased development approach with code review from experienced software
-engineers at each milestone, covering architecture, security, frontend,
-and DevOps. I deliver each phase as a separate pull request with its
-own review cycle. See docs/roadmap.md for my phased plan.
+- Orders (planned).
+- Inventory/stock tracking (planned).
+- Basket/cart, payments, customer accounts, ratings, and frontend.
 
-## Tech Stack
+## Architecture
 
-ASP.NET Core 8 Web API. Entity Framework Core with SQL Server. ASP.NET
-Core Identity with JWT authentication. Redis, using StackExchange.Redis,
-for basket caching. Stripe for payment processing.
+The solution is a layered .NET backend:
 
-## Project Structure
+- Ecom.API - controllers, authentication setup, Swagger setup.
+- Ecom.Application - application services and DTOs.
+- Ecom.Core - entities and shared DTOs.
+- Ecom.infrastructure - EF Core DbContext, migrations, and file/image storage.
 
-The solution follows a layered architecture across three projects.
-Ecom.Core holds entities, DTOs, service interfaces, and repository
-interfaces. Ecom.infrastructure holds EF Core configuration, migrations,
-repository implementations, and service implementations for orders,
-payments, email, and token generation. Ecom.API holds controllers,
-middleware, and request and response mapping.
+External services used by the current code:
+
+- SQL Server (EF Core). Connection string name: EcomDatabase.
+- Keycloak (JWT authority for local development).
+
+See [docs/architecture.md](docs/architecture.md) and [docs/erd.md](docs/erd.md).
 
 ## Documentation
 
-Further documentation lives in the docs folder. requirements.md covers
-business rules, actors, and known gaps verified from my source code.
-erd.md is the entity relationship diagram. architecture.md is the
-system architecture diagram. api-contract.md is the endpoint reference
-with authorization status. definition-of-done.md covers branching and
-review conventions. roadmap.md is my phased development plan.
-
-## Getting Started
-
-I will add setup instructions once configuration and secrets management
-are finalized. See the Configuration and Secrets phase in
-docs/roadmap.md.
+- [docs/requirements.md](docs/requirements.md) - implemented scope and known gaps.
+- [docs/architecture.md](docs/architecture.md) - current system shape.
+- [docs/erd.md](docs/erd.md) - current entity relationship diagram.
+- [docs/api-contract.md](docs/api-contract.md) - implemented HTTP endpoints.
+- [docs/keycloak-local.md](docs/keycloak-local.md) - local Keycloak and Swagger sign-in details.
+- [docs/definition-of-done.md](docs/definition-of-done.md) - branch and PR conventions.
