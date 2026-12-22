@@ -6,10 +6,18 @@ using Ecom.Application;
 using Ecom.infrastructure;
 using Ecom.infrastructure.Data;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Bound the whole request body at Kestrel and multipart form levels; individual
+// files are further limited to 5 MB by ImageStorage.
+builder.WebHost.ConfigureKestrel(options =>
+    options.Limits.MaxRequestBodySize = ImageValidation.MaxRequestSizeBytes);
+builder.Services.Configure<FormOptions>(options =>
+    options.MultipartBodyLengthLimit = ImageValidation.MaxRequestSizeBytes);
 
 var authority = builder.Configuration["Authentication:Authority"]?.TrimEnd('/');
 if (string.IsNullOrWhiteSpace(authority))

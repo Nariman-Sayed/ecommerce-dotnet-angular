@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Ecom.API;
+using Ecom.Application;
 using Ecom.Core.DTO;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -109,6 +110,39 @@ public class ProductsEndpointTests : IClassFixture<WebApplicationFactory<Program
         var paths = product.Photos.Select(p => p.ImageName).ToList();
         Assert.Equal(new[] { ".jpg", ".webp" }, paths.Select(Path.GetExtension).OrderBy(e => e).ToArray());
         Assert.All(paths, p => AssertGeneratedImagePath(p, "Lens", Path.GetExtension(p)));
+    }
+
+    [Fact]
+    public async Task Add_WithImageOver5Mb_Returns400WithoutSavingProduct()
+    {
+        var category = await CreateCategoryAsync("Phones");
+        var oversized = new byte[ImageValidation.MaxImageSizeBytes + 1];
+        TestImages.Png.CopyTo(oversized, 0);
+
+        using var form = CreateProductForm(
+            "Huge Pixel", "Phone", 900, 800, category.Id,
+            files: [("huge.png", oversized)]);
+        var response = await _client.PostAsync("/api/products", form);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<ErrorResponse>();
+        Assert.NotNull(body);
+        Assert.Equal(400, body!.StatusCode);
+        Assert.Contains("5 MB", body.Message);
+        Assert.Empty((await _client.GetFromJsonAsync<List<ProductResponse>>("/api/products"))!);
+        Assert.Empty(Directory.GetFiles(_imagesRoot, "*", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public async Task Add_WithImageAt5Mb_ReturnsCreated()
+    {
+        var category = await CreateCategoryAsync("Phones");
+        var exactLimit = new byte[ImageValidation.MaxImageSizeBytes];
+        TestImages.Png.CopyTo(exactLimit, 0);
+
+        var created = await AddProductAsync("Limit Pixel", "Phone", 900, 800, category.Id, ("exact.png", exactLimit));
+
+        AssertGeneratedImagePath(Assert.Single(created.Photos).ImageName, "Limit Pixel", ".png");
     }
 
     [Fact]

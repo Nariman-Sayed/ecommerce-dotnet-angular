@@ -20,9 +20,7 @@ public class ImageStorage : IImageStorage
 
         foreach (var file in files)
         {
-            using var buffer = new MemoryStream();
-            await file.Content.CopyToAsync(buffer);
-            var content = buffer.ToArray();
+            var content = await ReadBoundedAsync(file.Content);
 
             var extension = ImageValidation.DetectExtension(content)
                 ?? throw new InvalidImageException("Only JPEG, PNG, and WebP images are allowed.");
@@ -43,6 +41,25 @@ public class ImageStorage : IImageStorage
         }
 
         return prepared.Select(item => item.ImagePath).ToList();
+    }
+
+    private static async Task<byte[]> ReadBoundedAsync(Stream content)
+    {
+        using var buffer = new MemoryStream();
+        var chunk = new byte[81920];
+        long total = 0;
+
+        int read;
+        while ((read = await content.ReadAsync(chunk)) > 0)
+        {
+            total += read;
+            if (total > ImageValidation.MaxImageSizeBytes)
+                throw new InvalidImageException("Image must not exceed 5 MB.");
+
+            buffer.Write(chunk, 0, read);
+        }
+
+        return buffer.ToArray();
     }
 
     public void Delete(string imagePath)

@@ -63,6 +63,7 @@ public class ProductsController : ControllerBase
     /// <returns>A created response carrying the new product and a location pointing to it.</returns>
     [HttpPost]
     [Authorize(Policy = AuthPolicies.Admin)]
+    [RequestSizeLimit(ImageValidation.MaxRequestSizeBytes)]
     [ProducesResponseType(typeof(ProductDTO), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ResponseAPI), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ResponseAPI), StatusCodes.Status401Unauthorized)]
@@ -88,6 +89,7 @@ public class ProductsController : ControllerBase
     /// <returns>The updated product, or a not-found response when the product does not exist.</returns>
     [HttpPut("{id}")]
     [Authorize(Policy = AuthPolicies.Admin)]
+    [RequestSizeLimit(ImageValidation.MaxRequestSizeBytes)]
     [ProducesResponseType(typeof(ProductDTO), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ResponseAPI), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ResponseAPI), StatusCodes.Status401Unauthorized)]

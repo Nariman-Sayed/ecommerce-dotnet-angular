@@ -81,6 +81,33 @@ public class ImageStorageTests
         }
     }
 
+    [Fact]
+    public async Task SaveAsync_ImageOver5Mb_ThrowsAndWritesNothing()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ecom-image-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            using var fileProvider = new PhysicalFileProvider(root);
+            var storage = new ImageStorage(fileProvider);
+            var oversized = new byte[ImageValidation.MaxImageSizeBytes + 1];
+            byte[] pngHeader = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+            pngHeader.CopyTo(oversized, 0);
+            using var stream = new MemoryStream(oversized);
+
+            var exception = await Assert.ThrowsAsync<InvalidImageException>(
+                () => storage.SaveAsync([new ImageUpload("big.png", stream)], "Phone"));
+            Assert.Contains("5 MB", exception.Message);
+
+            Assert.Empty(Directory.GetFiles(root, "*", SearchOption.AllDirectories));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+
     [Theory]
     [InlineData("evil.html", new byte[] { 0xFF, 0xD8, 0xFF, 0xE0 }, ".jpg")]
     [InlineData("wrong.png", new byte[] { 0x52, 0x49, 0x46, 0x46, 0x00, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50 }, ".webp")]
