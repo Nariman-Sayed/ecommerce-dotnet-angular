@@ -184,7 +184,7 @@ public class JwtBearerIntegrationTests : IDisposable
             { new StringContent(categoryId.ToString(CultureInfo.InvariantCulture)), "CategoryId" }
         };
 
-        var content = new ByteArrayContent(new byte[] { 1 });
+        var content = new ByteArrayContent(TestImages.Png);
         content.Headers.ContentType = new MediaTypeHeaderValue("image/png");
         form.Add(content, "Photo", "photo.png");
 

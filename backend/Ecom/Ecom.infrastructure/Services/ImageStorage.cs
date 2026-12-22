@@ -14,22 +14,52 @@ public class ImageStorage : IImageStorage
 
     public async Task<IReadOnlyList<string>> SaveAsync(IEnumerable<ImageUpload> files, string folderName)
     {
-        var savedImagePaths = new List<string>();
+        // Validate every upload before writing anything so an invalid file never
+        // leaves partially saved images behind.
+        var prepared = new List<(string ImagePath, byte[] Content)>();
 
         foreach (var file in files)
         {
-            var imagePath = $"/Images/{folderName}/{file.FileName}";
+            var content = await ReadBoundedAsync(file.Content);
+
+            var extension = ImageValidation.DetectExtension(content)
+                ?? throw new InvalidImageException("Only JPEG, PNG, and WebP images are allowed.");
+
+            // Neither the client file name nor its extension is used in the stored path.
+            var imagePath = $"/Images/{folderName}/{Guid.NewGuid():N}{extension}";
+            prepared.Add((imagePath, content));
+        }
+
+        foreach (var (imagePath, content) in prepared)
+        {
             var physicalPath = _fileProvider.GetFileInfo(imagePath).PhysicalPath!;
 
             Directory.CreateDirectory(Path.GetDirectoryName(physicalPath)!);
 
-            using var stream = new FileStream(physicalPath, FileMode.Create);
-            await file.Content.CopyToAsync(stream);
-
-            savedImagePaths.Add(imagePath);
+            using var stream = new FileStream(physicalPath, FileMode.CreateNew);
+            await stream.WriteAsync(content);
         }
 
-        return savedImagePaths;
+        return prepared.Select(item => item.ImagePath).ToList();
+    }
+
+    private static async Task<byte[]> ReadBoundedAsync(Stream content)
+    {
+        using var buffer = new MemoryStream();
+        var chunk = new byte[81920];
+        long total = 0;
+
+        int read;
+        while ((read = await content.ReadAsync(chunk)) > 0)
+        {
+            total += read;
+            if (total > ImageValidation.MaxImageSizeBytes)
+                throw new InvalidImageException("Image must not exceed 5 MB.");
+
+            buffer.Write(chunk, 0, read);
+        }
+
+        return buffer.ToArray();
     }
 
     public void Delete(string imagePath)

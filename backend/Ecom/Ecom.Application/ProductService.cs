@@ -35,12 +35,14 @@ public class ProductService : IProductService
 
     public async Task<ProductDTO> AddAsync(AddProductDTO product, IReadOnlyList<ImageUpload> images)
     {
-        var entity = product.ToProduct();
+        // Validate and store images before creating the product so a rejected
+        // upload does not leave an orphan product behind.
+        var imagePaths = await _imageStorage.SaveAsync(images, product.Name);
 
+        var entity = product.ToProduct();
         _context.Products.Add(entity);
         await _context.SaveChangesAsync();
 
-        var imagePaths = await _imageStorage.SaveAsync(images, product.Name);
         foreach (var imagePath in imagePaths)
             entity.AddPhoto(new Photo { ImageName = imagePath, ProductId = entity.Id });
 
@@ -59,13 +61,14 @@ public class ProductService : IProductService
         if (entity is null)
             return null;
 
+        var imagePaths = await _imageStorage.SaveAsync(images, product.Name);
+
         entity.UpdateDetails(product.Name, product.Description)
             .UpdatePricing(product.OldPrice, product.NewPrice);
 
         var oldImageNames = entity.Photos.Select(p => p.ImageName).ToList();
         _context.Photos.RemoveRange(entity.Photos);
 
-        var imagePaths = await _imageStorage.SaveAsync(images, product.Name);
         foreach (var imagePath in imagePaths)
             entity.AddPhoto(new Photo { ImageName = imagePath, ProductId = entity.Id });
 
