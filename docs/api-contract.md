@@ -1,71 +1,38 @@
-# API Contract (v0.2, verified from my controller source)
+﻿# API Contract (current)
 
-Catalogue reads are anonymous. Catalogue writes require a bearer token
-with the `admin` realm role from Keycloak. Requests without a token
-receive 401, and authenticated requests without the role receive 403.
+This file lists the HTTP endpoints implemented in the current code.
 
-## Account (/api/account)
-| Method | Route | Auth |
-|---|---|---|
-| GET | get-address-for-user | Not confirmed yet |
-| GET | Logout | No |
-| GET | get-user-name | Yes |
-| PUT | update-address | Yes |
-| POST | Register | No |
-| POST | Login | No |
-| POST | active-account | No |
-| GET | send-email-forget-password | No |
-| POST | reset-password | No |
+## Authentication
 
-## Categories (/api/categories)
-| Method | Route | Auth |
-|---|---|---|
-| GET | get-all | No |
-| GET | get-by-id/{id} | No |
-| POST | add-category | Yes, Admin |
-| PUT | update-category | Yes, Admin |
-| DELETE | delete-category/{id} | Yes, Admin |
+- Catalogue reads are anonymous.
+- Catalogue writes require a bearer token with the `admin` realm role.
+- Missing or invalid token on a protected endpoint: `401 Unauthorized`.
+- Authenticated token without the `admin` role: `403 Forbidden`.
 
-## Products (/api/products)
-| Method | Route | Auth |
-|---|---|---|
-| GET | get-all | No |
-| GET | get-by-id/{id} | No |
-| POST | Add-Product | Yes, Admin |
-| PUT | Update-Product | Yes, Admin |
-| DELETE | Delete-Product/{Id} | Yes, Admin |
+## Products (`/api/products`)
 
-### Catalogue write responses
+| Method | Route | Auth | Notes |
+|---|---|---|---|
+| GET | `/api/products` | No | Returns all products. |
+| GET | `/api/products/{id}` | No | Returns `404` when the product does not exist. |
+| POST | `/api/products` | Yes (`admin`) | `multipart/form-data` body (`AddProductRequest`). Returns `201 Created` with the created product. |
+| PUT | `/api/products/{id}` | Yes (`admin`) | `multipart/form-data` body (`UpdateProductRequest`). Returns `200 OK` with the updated product, or `404`. |
+| DELETE | `/api/products/{id}` | Yes (`admin`) | Returns `204 No Content`, or `404`. |
 
-`POST /api/categories` and `POST /api/products` return `201 Created` with a
-`Location` header pointing at the new resource and the created resource as its
-response DTO. `PUT /api/categories/{id}` and `PUT /api/products/{id}` return
-`200 OK` with the updated DTO. Both response DTOs include the resource id, so a
-client does not need a second request to learn it.
+## Categories (`/api/categories`)
 
-## Baskets (/api/baskets)
-| Method | Route | Auth |
-|---|---|---|
-| GET | get-basket-item/{id} | No (gap) |
-| POST | update-basket | No (gap) |
-| DELETE | delete-basket-item/{id} | No (gap) |
+| Method | Route | Auth | Notes |
+|---|---|---|---|
+| GET | `/api/categories` | No | Returns all categories. |
+| GET | `/api/categories/{id}` | No | Returns `404` when the category does not exist. |
+| POST | `/api/categories` | Yes (`admin`) | JSON body (`AddCategoryDTO`). Returns `201 Created` with the created category. |
+| PUT | `/api/categories/{id}` | Yes (`admin`) | JSON body (`UpdateCategoryDTO`). Returns `200 OK` with the updated category, or `404`. |
+| DELETE | `/api/categories/{id}` | Yes (`admin`) | Returns `204 No Content`, or `404`. |
 
-## Orders (/api/orders), entire controller requires auth
-| Method | Route | Auth |
-|---|---|---|
-| POST | create-order | Yes |
-| GET | get-orders-for-user | Yes |
-| GET | get-order-by-id/{id} | Yes |
-| GET | get-delivery | Yes |
+## Error responses
 
-## Payments (/api/payments)
-| Method | Route | Auth |
-|---|---|---|
-| POST | Create | Yes |
-| POST | webhook | No, correct since this is an external Stripe callback |
+- `GET|POST|PUT|PATCH|DELETE /errors/{statusCode}` is used by status-code page re-execution and returns a standard error payload.
 
-## Ratings (/api/ratings)
-| Method | Route | Auth |
-|---|---|---|
-| GET | get-rating/{productId} | No |
-| POST | add-rating | No (gap) |
+## Not implemented
+
+The API does not currently expose endpoints for orders, payments, baskets/cart, ratings, accounts, or inventory.

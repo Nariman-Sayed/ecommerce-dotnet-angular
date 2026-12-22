@@ -1,35 +1,31 @@
-# System Architecture
+﻿# System Architecture
 
 ```mermaid
 flowchart TB
-  Client["Angular Client (Browser)"]
+  Client["Client (Swagger UI or HTTP client)"]
 
   subgraph API["ASP.NET Core 8 Web API"]
-    Ctrl["Controllers"]
-    Mid["Middleware (Exception, Rate Limit, CORS)"]
-    Svc["Services (Order, Payment, Email, Token)"]
-    Repo["Repositories + Unit of Work"]
+    Ctrl["Controllers (Products, Categories, Errors)"]
+    Auth["JWT Bearer auth + Admin policy"]
+    Svc["Application services"]
+    Data["EF Core DbContext"]
   end
 
-  DB[("SQL Server (EF Core)")]
-  Redis[("Redis (Basket Cache)")]
-  Stripe["Stripe API (Payments + Webhook)"]
-  SMTP["Email Service (Verification/Reset)"]
+  DB[("SQL Server")]
+  KC["Keycloak (local realm: ecom)"]
 
-  Client -->|HTTPS / JWT Cookie| Mid
-  Mid --> Ctrl
+  Client -->|HTTP + JWT| Auth
+  Auth --> Ctrl
   Ctrl --> Svc
-  Svc --> Repo
-  Repo --> DB
-  Svc -->|Basket ops| Redis
-  Svc -->|Create Payment Intent| Stripe
-  Stripe -->|webhook callback| Ctrl
-  Svc -->|Send email| SMTP
+  Svc --> Data
+  Data --> DB
+  API -->|validates JWT issuer/audience| KC
 ```
 
-This diagram shows my system at a container level: the Angular client,
-the API and its internal layers, and the external systems it depends
-on. I confirmed each component directly in my own code: SQL Server
-through EF Core, Redis through the StackExchange.Redis package
-registered in infrastructureRegisteration.cs, and the Stripe integration
-in PaymentService.cs and PaymentsController.cs.
+This diagram shows the current system shape.
+
+- The API is an ASP.NET Core 8 application (`backend/Ecom/Ecom.API/Program.cs`).
+- Data access uses EF Core with SQL Server (`Ecom.infrastructure/InfrastructureRegistration.cs`, connection string `EcomDatabase`).
+- Authentication uses JWT bearer tokens from Keycloak (`Authentication:Authority`, `Authentication:Audience`).
+- Product and category writes require the `admin` realm role (`AuthPolicies.Admin`).
+- The only container defined in `docker-compose.yml` is Keycloak. SQL Server and the API run outside Docker in the documented local setup.
