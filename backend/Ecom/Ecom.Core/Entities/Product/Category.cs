@@ -1,7 +1,12 @@
-﻿namespace Ecom.Core.Entities.Product;
+﻿using Ecom.Core.Exceptions;
+
+namespace Ecom.Core.Entities.Product;
 
 public class Category : BaseEntity<int>
 {
+    // Matches the 30-character limit in CategoryConfiguration.
+    public const int NameMaxLength = 30;
+
     private readonly List<Product> _products = new();
 
     private Category()
@@ -21,10 +26,13 @@ public class Category : BaseEntity<int>
     public Category UpdateDetails(string name, string description)
     {
         if (string.IsNullOrWhiteSpace(name))
-            throw new ArgumentException("Category name is required.", nameof(name));
+            throw new DomainValidationException("Category name is required.");
+
+        if (name.Length > NameMaxLength)
+            throw new DomainValidationException($"Category name cannot exceed {NameMaxLength} characters.");
 
         if (string.IsNullOrWhiteSpace(description))
-            throw new ArgumentException("Category description is required.", nameof(description));
+            throw new DomainValidationException("Category description is required.");
 
         Name = name;
         Description = description;

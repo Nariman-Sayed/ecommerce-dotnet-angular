@@ -1,4 +1,6 @@
-﻿namespace Ecom.Core.Entities.Product;
+using Ecom.Core.Exceptions;
+
+namespace Ecom.Core.Entities.Product;
 
 public class Product : BaseEntity<int>
 {
@@ -31,10 +33,10 @@ public class Product : BaseEntity<int>
     public Product UpdateDetails(string name, string description)
     {
         if (string.IsNullOrWhiteSpace(name))
-            throw new ArgumentException("Product name is required.", nameof(name));
+            throw new DomainValidationException("Product name is required.");
 
         if (string.IsNullOrWhiteSpace(description))
-            throw new ArgumentException("Product description is required.", nameof(description));
+            throw new DomainValidationException("Product description is required.");
 
         Name = name;
         Description = description;
@@ -44,10 +46,10 @@ public class Product : BaseEntity<int>
     public Product UpdatePricing(decimal oldPrice, decimal newPrice)
     {
         if (oldPrice < 0)
-            throw new ArgumentException("Old price cannot be negative.", nameof(oldPrice));
+            throw new DomainValidationException("Old price cannot be negative.");
 
         if (newPrice < 0)
-            throw new ArgumentException("New price cannot be negative.", nameof(newPrice));
+            throw new DomainValidationException("New price cannot be negative.");
 
         OldPrice = oldPrice;
         NewPrice = newPrice;
