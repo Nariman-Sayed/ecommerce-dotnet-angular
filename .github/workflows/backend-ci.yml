@@ -2,13 +2,15 @@ name: Backend CI
 
 on:
   push:
-    branches: [ main, 'feature/**' ]
+    branches: [ main, dev, 'feature/**' ]
     paths:
       - 'backend/Ecom/**'
+      - '.github/workflows/backend-ci.yml'
   pull_request:
-    branches: [ main ]
+    branches: [ main, dev ]
     paths:
       - 'backend/Ecom/**'
+      - '.github/workflows/backend-ci.yml'
 
 jobs:
   build-and-test:
@@ -21,7 +23,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: '9.0.x'
 
       - name: Restore dependencies
         run: dotnet restore
