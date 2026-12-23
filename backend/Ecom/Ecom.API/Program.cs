@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Ecom.API;
 using Ecom.API.Authentication;
+using Ecom.API.Middleware;
 using Ecom.API.Swagger;
 using Ecom.Application;
 using Ecom.infrastructure;
@@ -39,6 +40,8 @@ if (string.IsNullOrWhiteSpace(audience))
 }
 
 builder.Services.AddControllers();
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
@@ -99,6 +102,8 @@ builder.Services.AddAuthorization(options =>
 builder.Services.InfrastructureConfiguration(builder.Configuration);
 builder.Services.AddApplication();
 var app = builder.Build();
+
+app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
 {
