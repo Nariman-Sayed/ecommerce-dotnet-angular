@@ -1,6 +1,6 @@
-using Ecom.API.Helper;
-using Ecom.Application;
+﻿using Ecom.Application;
 using Ecom.Core.DTO;
+using Ecom.Core.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -43,13 +43,13 @@ public class CategoriesController : ControllerBase
     /// <returns>The requested category, or a not-found response when it does not exist.</returns>
     [HttpGet("{id}")]
     [ProducesResponseType(typeof(CategoryResponseDTO), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ResponseAPI), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetById(int id)
     {
         var category = await _categoryService.GetByIdAsync(id);
 
         if (category is null)
-            return NotFound(new ResponseAPI(404, $"Category with id={id} not found"));
+            throw new NotFoundException($"Category with id={id} not found");
 
         return Ok(category);
     }
@@ -62,8 +62,8 @@ public class CategoriesController : ControllerBase
     [HttpPost]
     [Authorize(Policy = AuthPolicies.Admin)]
     [ProducesResponseType(typeof(CategoryResponseDTO), StatusCodes.Status201Created)]
-    [ProducesResponseType(typeof(ResponseAPI), StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(typeof(ResponseAPI), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Add(CategoryDTO categoryDTO)
     {
         var created = await _categoryService.AddAsync(categoryDTO);
@@ -80,14 +80,14 @@ public class CategoriesController : ControllerBase
     [HttpPut("{id}")]
     [Authorize(Policy = AuthPolicies.Admin)]
     [ProducesResponseType(typeof(CategoryResponseDTO), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ResponseAPI), StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(typeof(ResponseAPI), StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(typeof(ResponseAPI), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Update(int id, UpdateCategoryDTO categoryDTO)
     {
         var updated = await _categoryService.UpdateAsync(id, categoryDTO);
         if (updated is null)
-            return NotFound(new ResponseAPI(404, $"Category with id={id} not found"));
+            throw new NotFoundException($"Category with id={id} not found");
 
         return Ok(updated);
     }
@@ -100,14 +100,14 @@ public class CategoriesController : ControllerBase
     [HttpDelete("{id}")]
     [Authorize(Policy = AuthPolicies.Admin)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(typeof(ResponseAPI), StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(typeof(ResponseAPI), StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(typeof(ResponseAPI), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(int id)
     {
         var deleted = await _categoryService.DeleteAsync(id);
         if (!deleted)
-            return NotFound(new ResponseAPI(404, $"Category with id={id} not found"));
+            throw new NotFoundException($"Category with id={id} not found");
 
         return NoContent();
     }

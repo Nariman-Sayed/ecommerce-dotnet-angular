@@ -1,5 +1,4 @@
 using Ecom.API.Helper;
-using Microsoft.AspNetCore.Mvc;
 
 namespace Ecom.API.Controllers;
 
@@ -11,14 +10,15 @@ namespace Ecom.API.Controllers;
 public class ErrorController : ControllerBase
 {
     /// <summary>
-    /// Returns a uniform error response for the given HTTP status code,
+    /// Writes a ProblemDetails response for the given HTTP status code,
     /// including status code pages re-executed from non-GET requests.
     /// </summary>
     /// <param name="statusCode">The HTTP status code that triggered the re-execution.</param>
-    /// <returns>An object result carrying the status code and its standard message.</returns>
+    /// <returns>A task representing the asynchronous write.</returns>
     [AcceptVerbs("GET", "POST", "PUT", "PATCH", "DELETE")]
-    public IActionResult Error(int statusCode)
+    public async Task Error(int statusCode)
     {
-        return new ObjectResult(new ResponseAPI(statusCode));
+        var problem = ApiProblemDetails.Create(HttpContext, statusCode);
+        await ApiProblemDetails.WriteAsync(HttpContext, problem);
     }
 }

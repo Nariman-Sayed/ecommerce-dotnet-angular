@@ -43,6 +43,15 @@ public class ErrorHandlingTests : IClassFixture<WebApplicationFactory<Program>>,
     }
 
     [Fact]
+    public async Task NotFoundRoute_ReturnsFormattedErrorResponse()
+    {
+        var response = await _client.GetAsync("/api/categories/999999");
+
+        var detail = await AssertProblemDetailsAsync(response, HttpStatusCode.NotFound);
+        Assert.Contains("999999", detail);
+    }
+
+    [Fact]
     public async Task AddProduct_WithNegativePrice_Returns400ProblemDetailsWithTraceId()
     {
         var categoryId = await CreateCategoryAsync("Phones");
@@ -64,6 +73,36 @@ public class ErrorHandlingTests : IClassFixture<WebApplicationFactory<Program>>,
 
         var detail = await AssertProblemDetailsAsync(response, HttpStatusCode.BadRequest);
         Assert.Contains("30", detail);
+    }
+
+    [Fact]
+    public async Task AddProduct_WithInvalidImage_Returns400ProblemDetailsWithTraceId()
+    {
+        var categoryId = await CreateCategoryAsync("Phones");
+
+        using var form = CreateProductForm("Bad Pixel", "Phone", 900, 800, categoryId, ("evil.png", TestImages.Html));
+
+        var response = await _client.PostAsync("/api/products", form);
+
+        var detail = await AssertProblemDetailsAsync(response, HttpStatusCode.BadRequest);
+        Assert.Contains("JPEG", detail);
+    }
+
+    [Fact]
+    public async Task GetById_MissingProduct_Returns404ProblemDetailsWithTraceId()
+    {
+        var response = await _client.GetAsync("/api/products/999999");
+
+        var detail = await AssertProblemDetailsAsync(response, HttpStatusCode.NotFound);
+        Assert.Contains("999999", detail);
+    }
+
+    [Fact]
+    public async Task UnknownRoute_Returns404ProblemDetailsWithTraceId()
+    {
+        var response = await _client.GetAsync("/api/does-not-exist");
+
+        await AssertProblemDetailsAsync(response, HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -98,6 +137,16 @@ public class ErrorHandlingTests : IClassFixture<WebApplicationFactory<Program>>,
 
         var detail = await AssertProblemDetailsAsync(response, HttpStatusCode.InternalServerError);
         Assert.DoesNotContain("programmer mistake", detail);
+    }
+
+    [Fact]
+    public async Task UnauthenticatedWrite_Returns401ProblemDetailsWithTraceId()
+    {
+        using var client = CreateFactory().CreateClient();
+
+        var response = await client.PostAsJsonAsync("/api/categories", new CategoryDTO("Phones", "Description"));
+
+        await AssertProblemDetailsAsync(response, HttpStatusCode.Unauthorized);
     }
 
     public void Dispose()
@@ -183,7 +232,7 @@ public class ErrorHandlingTests : IClassFixture<WebApplicationFactory<Program>>,
         Assert.True(root.TryGetProperty("instance", out _), body);
         Assert.False(string.IsNullOrWhiteSpace(root.GetProperty("traceId").GetString()));
 
-        return root.GetProperty("detail").GetString()!;
+        return root.TryGetProperty("detail", out var detail) ? detail.GetString() ?? string.Empty : string.Empty;
     }
 
     private sealed record CategoryResponse(int Id, string Name, string Description);

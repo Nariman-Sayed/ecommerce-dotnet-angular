@@ -1,8 +1,7 @@
 using Ecom.API.DTO;
-using Ecom.API.Helper;
-
 using Ecom.Application;
 using Ecom.Core.DTO;
+using Ecom.Core.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -45,13 +44,13 @@ public class ProductsController : ControllerBase
     /// <returns>The requested product, or a not-found response when it does not exist.</returns>
     [HttpGet("{id}")]
     [ProducesResponseType(typeof(ProductDTO), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ResponseAPI), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetById(int id)
     {
         var product = await _productService.GetByIdAsync(id);
 
         if (product is null)
-            return NotFound(new ResponseAPI(404, $"Product id={id} not found"));
+            throw new NotFoundException($"Product id={id} not found");
 
         return Ok(product);
     }
@@ -65,20 +64,14 @@ public class ProductsController : ControllerBase
     [Authorize(Policy = AuthPolicies.Admin)]
     [RequestSizeLimit(ImageValidation.MaxRequestSizeBytes)]
     [ProducesResponseType(typeof(ProductDTO), StatusCodes.Status201Created)]
-    [ProducesResponseType(typeof(ResponseAPI), StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(typeof(ResponseAPI), StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(typeof(ResponseAPI), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Add([FromForm] AddProductRequest request)
     {
-        try
-        {
-            var product = await _productService.AddAsync(ToCoreAddDto(request), ToImageUploads(request.Photo));
-            return CreatedAtAction(nameof(GetById), new { id = product.Id }, product);
-        }
-        catch (InvalidImageException ex)
-        {
-            return BadRequest(new ResponseAPI(400, ex.Message));
-        }
+        var images = ToImageUploads(request.Photo);
+        var product = await _productService.AddAsync(ToCoreAddDto(request), images);
+        return CreatedAtAction(nameof(GetById), new { id = product.Id }, product);
     }
 
     /// <summary>
@@ -91,24 +84,18 @@ public class ProductsController : ControllerBase
     [Authorize(Policy = AuthPolicies.Admin)]
     [RequestSizeLimit(ImageValidation.MaxRequestSizeBytes)]
     [ProducesResponseType(typeof(ProductDTO), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ResponseAPI), StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(typeof(ResponseAPI), StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(typeof(ResponseAPI), StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(typeof(ResponseAPI), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Update(int id, [FromForm] UpdateProductRequest request)
     {
-        try
-        {
-            var updated = await _productService.UpdateAsync(id, ToCoreUpdateDto(request), ToImageUploads(request.Photo));
-            if (updated is null)
-                return NotFound(new ResponseAPI(404, $"Product id={id} not found"));
+        var images = ToImageUploads(request.Photo);
+        var updated = await _productService.UpdateAsync(id, ToCoreUpdateDto(request), images);
+        if (updated is null)
+            throw new NotFoundException($"Product id={id} not found");
 
-            return Ok(updated);
-        }
-        catch (InvalidImageException ex)
-        {
-            return BadRequest(new ResponseAPI(400, ex.Message));
-        }
+        return Ok(updated);
     }
 
     /// <summary>
@@ -119,14 +106,14 @@ public class ProductsController : ControllerBase
     [HttpDelete("{id}")]
     [Authorize(Policy = AuthPolicies.Admin)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(typeof(ResponseAPI), StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(typeof(ResponseAPI), StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(typeof(ResponseAPI), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(int id)
     {
         var deleted = await _productService.DeleteAsync(id);
         if (!deleted)
-            return NotFound(new ResponseAPI(404, $"Product id={id} not found"));
+            throw new NotFoundException($"Product id={id} not found");
 
         return NoContent();
     }

@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -138,11 +138,7 @@ public class ProductsEndpointTests : IClassFixture<WebApplicationFactory<Program
             files: [(fileName, TestImages.Html)]);
         var response = await _client.PostAsync("/api/products", form);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var body = await response.Content.ReadFromJsonAsync<ErrorResponse>();
-        Assert.NotNull(body);
-        Assert.Equal(400, body!.StatusCode);
-        Assert.Contains("JPEG", body.Message);
+        await AssertProblemErrorAsync(response, "JPEG");
         Assert.Empty((await _client.GetFromJsonAsync<List<ProductResponse>>("/api/products"))!);
         Assert.Empty(Directory.GetFiles(_imagesRoot, "*", SearchOption.AllDirectories));
     }
@@ -175,11 +171,7 @@ public class ProductsEndpointTests : IClassFixture<WebApplicationFactory<Program
             files: [("huge.png", oversized)]);
         var response = await _client.PostAsync("/api/products", form);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var body = await response.Content.ReadFromJsonAsync<ErrorResponse>();
-        Assert.NotNull(body);
-        Assert.Equal(400, body!.StatusCode);
-        Assert.Contains("5 MB", body.Message);
+        await AssertProblemErrorAsync(response, "5 MB");
         Assert.Empty((await _client.GetFromJsonAsync<List<ProductResponse>>("/api/products"))!);
         Assert.Empty(Directory.GetFiles(_imagesRoot, "*", SearchOption.AllDirectories));
     }
@@ -415,5 +407,27 @@ public class ProductsEndpointTests : IClassFixture<WebApplicationFactory<Program
 
     private sealed record PhotoResponse(string ImageName, int ProductId);
 
-    private sealed record ErrorResponse(int StatusCode, string? Message);
+    private static async Task<ProblemDetailsResponse> AssertProblemErrorAsync(
+        HttpResponseMessage response,
+        string expectedDetailFragment)
+    {
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+
+        var body = await response.Content.ReadFromJsonAsync<ProblemDetailsResponse>();
+        Assert.NotNull(body);
+        Assert.Equal(400, body!.Status);
+        Assert.Equal("Bad Request", body.Title);
+        Assert.Contains(expectedDetailFragment, body.Detail);
+        Assert.False(string.IsNullOrWhiteSpace(body.TraceId));
+        return body;
+    }
+
+    private sealed record ProblemDetailsResponse(
+        int Status,
+        string Title,
+        string? Detail,
+        string? Type,
+        string? Instance,
+        string? TraceId);
 }

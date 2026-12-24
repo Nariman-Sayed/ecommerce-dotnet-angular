@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Ecom.API.Helper;
@@ -34,7 +35,8 @@ public static class ApiProblemDetails
             },
             Detail = detail,
             Type = $"https://httpstatuses.io/{statusCode}",
-            Instance = context.Request.Path
+            Instance = context.Features.Get<IStatusCodeReExecuteFeature>()?.OriginalPath
+                ?? context.Request.Path
         };
 
         problem.Extensions["traceId"] = Activity.Current?.Id ?? context.TraceIdentifier;
