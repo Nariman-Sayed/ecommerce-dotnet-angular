@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -247,6 +247,47 @@ public class ProductsEndpointTests : IClassFixture<WebApplicationFactory<Program
         Assert.False(File.Exists(oldImage));
     }
 
+    [Fact]
+    public async Task Update_WithZeroLengthPhoto_Returns400AndKeepsOldPhotos()
+    {
+        var category = await CreateCategoryAsync("Toys2");
+        var created = await AddProductAsync("Toy", "Blocks", 100, 90, category.Id, ("old.png", TestImages.Png));
+        var oldImage = AssertGeneratedImagePath(Assert.Single(created.Photos).ImageName, "Toy", ".png");
+
+        using var form = CreateProductForm("Toy Updated", "Big blocks", 120, 110, category.Id);
+        var empty = new ByteArrayContent(Array.Empty<byte>());
+        empty.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        form.Add(empty, "Photo", "empty.png");
+
+        var response = await _client.PutAsync($"/api/products/{created.Id}", form);
+
+        await AssertProblemErrorAsync(response, "empty");
+
+        var persisted = await GetProductAsync(created.Id);
+        Assert.Equal("Toy", persisted.Name);
+        var photo = Assert.Single(persisted.Photos);
+        Assert.Equal(created.Photos[0].ImageName, photo.ImageName);
+        Assert.True(File.Exists(oldImage));
+    }
+
+    [Fact]
+    public async Task Update_WithInvalidPhotoContent_Returns400AndKeepsOldPhotos()
+    {
+        var category = await CreateCategoryAsync("Toys3");
+        var created = await AddProductAsync("Toy", "Blocks", 100, 90, category.Id, ("old.png", TestImages.Png));
+        var oldImage = AssertGeneratedImagePath(Assert.Single(created.Photos).ImageName, "Toy", ".png");
+
+        using var form = CreateProductForm("Toy Updated", "Big blocks", 120, 110, category.Id, contentType: "text/html", files: [("evil.html", TestImages.Html)]);
+        var response = await _client.PutAsync($"/api/products/{created.Id}", form);
+
+        await AssertProblemErrorAsync(response, "JPEG");
+
+        var persisted = await GetProductAsync(created.Id);
+        Assert.Equal("Toy", persisted.Name);
+        var photo = Assert.Single(persisted.Photos);
+        Assert.Equal(created.Photos[0].ImageName, photo.ImageName);
+        Assert.True(File.Exists(oldImage));
+    }
     [Fact]
     public async Task Delete_RemovesProductAndImages()
     {

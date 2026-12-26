@@ -67,4 +67,19 @@ public class Product : BaseEntity<int>
         ArgumentNullException.ThrowIfNull(photo);
         _photos.Remove(photo);
     }
+
+    /// <summary>
+    /// Replaces the current photo collection with the provided photos.
+    /// </summary>
+    /// <param name="photos">The new photos for the product.</param>
+    public void ReplacePhotos(IEnumerable<Photo> photos)
+    {
+        ArgumentNullException.ThrowIfNull(photos);
+        _photos.Clear();
+        foreach (var photo in photos)
+        {
+            ArgumentNullException.ThrowIfNull(photo);
+            _photos.Add(photo);
+        }
+    }
 }

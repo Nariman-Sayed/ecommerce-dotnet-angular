@@ -1,16 +1,25 @@
 namespace Ecom.Application;
 
+/// <summary>
+/// Coordinates product CRUD operations and image lifecycle.
+/// </summary>
 public class ProductService : IProductService
 {
     private readonly IApplicationDbContext _context;
     private readonly IImageStorage _imageStorage;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ProductService"/> class.
+    /// </summary>
+    /// <param name="context">The application database context.</param>
+    /// <param name="imageStorage">The image storage service.</param>
     public ProductService(IApplicationDbContext context, IImageStorage imageStorage)
     {
         _context = context;
         _imageStorage = imageStorage;
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<ProductDTO>> GetAllAsync()
     {
         var products = await _context.Products
@@ -22,6 +31,7 @@ public class ProductService : IProductService
         return products.Select(ToDto).ToList();
     }
 
+    /// <inheritdoc />
     public async Task<ProductDTO?> GetByIdAsync(int id)
     {
         var product = await _context.Products
@@ -33,25 +43,33 @@ public class ProductService : IProductService
         return product is null ? null : ToDto(product);
     }
 
+    /// <inheritdoc />
     public async Task<ProductDTO> AddAsync(AddProductDTO product, IReadOnlyList<ImageUpload> images)
     {
-        // Validate and store images before creating the product so a rejected
-        // upload does not leave an orphan product behind.
+        // Validate and store images before touching the database so a rejected upload
+        // or image I/O failure does not leave an orphan product row behind.
         var imagePaths = await _imageStorage.SaveAsync(images, product.Name);
 
-        var entity = product.ToProduct();
-        _context.Products.Add(entity);
-        await _context.SaveChangesAsync();
+        try
+        {
+            var entity = product.ToProduct();
+            foreach (var imagePath in imagePaths)
+                entity.AddPhoto(new Photo { ImageName = imagePath, ProductId = entity.Id });
 
-        foreach (var imagePath in imagePaths)
-            entity.AddPhoto(new Photo { ImageName = imagePath, ProductId = entity.Id });
+            _context.Products.Add(entity);
+            await _context.SaveChangesAsync();
 
-        await _context.SaveChangesAsync();
-
-        return await GetByIdAsync(entity.Id)
-            ?? throw new InvalidOperationException($"Product id={entity.Id} was not found after creation.");
+            return await GetByIdAsync(entity.Id)
+                ?? throw new InvalidOperationException($"Product id={entity.Id} was not found after creation.");
+        }
+        catch
+        {
+            DeleteStoredImages(imagePaths);
+            throw;
+        }
     }
 
+    /// <inheritdoc />
     public async Task<ProductDTO?> UpdateAsync(int id, UpdateProductDTO product, IReadOnlyList<ImageUpload> images)
     {
         var entity = await _context.Products
@@ -61,25 +79,35 @@ public class ProductService : IProductService
         if (entity is null)
             return null;
 
-        var imagePaths = await _imageStorage.SaveAsync(images, product.Name);
-
-        entity.UpdateDetails(product.Name, product.Description)
-            .UpdatePricing(product.OldPrice, product.NewPrice);
-
+        // Validate and store replacement images before deleting existing photos.
+        // This keeps the old photos intact when the new upload is invalid.
+        var newImagePaths = await _imageStorage.SaveAsync(images, product.Name);
         var oldImageNames = entity.Photos.Select(p => p.ImageName).ToList();
-        _context.Photos.RemoveRange(entity.Photos);
 
-        foreach (var imagePath in imagePaths)
-            entity.AddPhoto(new Photo { ImageName = imagePath, ProductId = entity.Id });
+        try
+        {
+            entity.UpdateDetails(product.Name, product.Description)
+                .UpdatePricing(product.OldPrice, product.NewPrice);
 
-        await _context.SaveChangesAsync();
+            _context.Photos.RemoveRange(entity.Photos);
+            entity.ReplacePhotos(newImagePaths.Select(path => new Photo { ImageName = path, ProductId = entity.Id }));
 
-        foreach (var imageName in oldImageNames)
-            _imageStorage.Delete(imageName);
+            await _context.SaveChangesAsync();
+        }
+        catch
+        {
+            // DB failed after new files were written; remove the new files and keep old ones.
+            DeleteStoredImages(newImagePaths);
+            throw;
+        }
+
+        // Old files are deleted only after the database save succeeds.
+        DeleteStoredImages(oldImageNames);
 
         return await GetByIdAsync(id);
     }
 
+    /// <inheritdoc />
     public async Task<bool> DeleteAsync(int id)
     {
         var entity = await _context.Products
@@ -94,10 +122,15 @@ public class ProductService : IProductService
         _context.Products.Remove(entity);
         await _context.SaveChangesAsync();
 
-        foreach (var imageName in imageNames)
-            _imageStorage.Delete(imageName);
+        DeleteStoredImages(imageNames);
 
         return true;
+    }
+
+    private void DeleteStoredImages(IEnumerable<string> imagePaths)
+    {
+        foreach (var imagePath in imagePaths)
+            _imageStorage.Delete(imagePath);
     }
 
     private static ProductDTO ToDto(Product product) => new()

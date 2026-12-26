@@ -136,8 +136,13 @@ public class ProductsController : ControllerBase
         CategoryId = request.CategoryId
     };
 
-    private static IReadOnlyList<ImageUpload> ToImageUploads(IFormFileCollection files) =>
-        files.Where(f => f.Length > 0)
+    private static IReadOnlyList<ImageUpload> ToImageUploads(IFormFileCollection files)
+    {
+        if (files.Any(f => f.Length == 0))
+            throw new InvalidImageException("An uploaded image file is empty.");
+
+        return files
             .Select(f => new ImageUpload(f.FileName, f.OpenReadStream()))
             .ToList();
+    }
 }
