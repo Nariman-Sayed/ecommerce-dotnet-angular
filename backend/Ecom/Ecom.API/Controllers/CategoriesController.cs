@@ -96,13 +96,14 @@ public class CategoriesController : ControllerBase
     /// Deletes an existing category.
     /// </summary>
     /// <param name="id">The identifier of the category to delete.</param>
-    /// <returns>A no-content response when deleted, or a not-found response when the category does not exist.</returns>
+    /// <returns>A no-content response when deleted, or a conflict/not-found response when appropriate.</returns>
     [HttpDelete("{id}")]
     [Authorize(Policy = AuthPolicies.Admin)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Delete(int id)
     {
         var deleted = await _categoryService.DeleteAsync(id);
@@ -112,3 +113,4 @@ public class CategoriesController : ControllerBase
         return NoContent();
     }
 }
+

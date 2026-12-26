@@ -32,6 +32,7 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
         {
             DomainValidationException or InvalidImageException => StatusCodes.Status400BadRequest,
             NotFoundException => StatusCodes.Status404NotFound,
+            CategoryHasProductsException => StatusCodes.Status409Conflict,
             _ => StatusCodes.Status500InternalServerError
         };
 

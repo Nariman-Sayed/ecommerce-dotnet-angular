@@ -1,10 +1,13 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Ecom.API;
 using Ecom.Core.DTO;
+using Ecom.Core.Entities.Product;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Ecom.IntegrationTests;
@@ -125,6 +128,32 @@ public class CategoriesEndpointTests : IClassFixture<WebApplicationFactory<Progr
     }
 
     [Fact]
+    public async Task Delete_CategoryWithProducts_ReturnsConflictAndPreservesData()
+    {
+        var category = await CreateCategoryAsync("Phones");
+
+        await using (var context = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_connection).Options))
+        {
+            context.Products.Add(new Product("Pixel", "Phone", category.Id, 900, 800));
+            await context.SaveChangesAsync();
+        }
+
+        var response = await _client.DeleteAsync($"/api/categories/{category.Id}");
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(409, problem.GetProperty("status").GetInt32());
+        Assert.False(string.IsNullOrWhiteSpace(problem.GetProperty("traceId").GetString()));
+
+        var categoryResponse = await _client.GetAsync($"/api/categories/{category.Id}");
+        Assert.Equal(HttpStatusCode.OK, categoryResponse.StatusCode);
+
+        await using var verificationContext = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_connection).Options);
+        Assert.True(await verificationContext.Products.AnyAsync(p => p.CategoryId == category.Id));
+    }
+
+    [Fact]
     public async Task GetById_NonExistingCategory_ReturnsNotFound()
     {
         var response = await _client.GetAsync("/api/categories/999999");
@@ -151,6 +180,14 @@ public class CategoriesEndpointTests : IClassFixture<WebApplicationFactory<Progr
         var response = await _client.DeleteAsync("/api/categories/999999");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    private async Task<CategoryResponse> CreateCategoryAsync(string name)
+    {
+        var response = await _client.PostAsJsonAsync("/api/categories", new CategoryDTO(name, "Description"));
+        response.EnsureSuccessStatusCode();
+        var categories = await _client.GetFromJsonAsync<List<CategoryResponse>>("/api/categories");
+        return categories!.Single(c => c.Name == name);
     }
 
     private async Task<CategoryResponse> GetSingleCategoryAsync()

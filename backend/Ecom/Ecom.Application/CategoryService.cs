@@ -1,4 +1,4 @@
-﻿namespace Ecom.Application;
+namespace Ecom.Application;
 
 public class CategoryService : ICategoryService
 {
@@ -46,9 +46,29 @@ public class CategoryService : ICategoryService
         if (existing is null)
             return false;
 
+        var hasProducts = await _context.Products.AnyAsync(p => p.CategoryId == id);
+        if (hasProducts)
+            throw new CategoryHasProductsException(id);
+
         _context.Categories.Remove(existing);
-        await _context.SaveChangesAsync();
+
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (IsCategoryProductForeignKeyViolation(ex))
+        {
+            // Safety net for the race window between the AnyAsync pre-check and the delete.
+            throw new CategoryHasProductsException(id);
+        }
+
         return true;
+    }
+
+    private static bool IsCategoryProductForeignKeyViolation(DbUpdateException exception)
+    {
+        var message = exception.InnerException?.Message ?? exception.Message;
+        return message.Contains("FOREIGN KEY constraint failed", StringComparison.OrdinalIgnoreCase);
     }
 
     private static CategoryResponseDTO ToDto(Category category) =>
